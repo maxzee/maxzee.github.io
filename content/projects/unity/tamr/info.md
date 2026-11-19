@@ -29,6 +29,11 @@ stack:
   - [Economy, 'Coins, diamonds, XP levels, store packs']
   - [Live ops, 'Tasks, spin wheel, leaderboard, daily rewards']
   - [Client, Unity mobile app]
+results:
+  - '5K+ downloads on Google Play'
+links:
+  - label: Get it on Google Play
+    href: https://play.google.com/store/apps/details?id=com.tamr.farmgame
 visibility: 'yes'
 media:
   video: media/Tamr.mp4
