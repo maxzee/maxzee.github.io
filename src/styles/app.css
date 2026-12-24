@@ -85,6 +85,9 @@ body.view-drive .spec-only{display:none} body.view-spectate .drive-only{display:
 /* prompt */
 #prompt{position:absolute; left:50%; bottom:28px; transform:translateX(-50%); z-index:12; display:none; align-items:center; gap:10px; min-height:48px; padding:0 20px; border-radius:999px; font-size:17px; font-weight:700; white-space:nowrap; cursor:pointer; border:2px solid var(--accent)}
 #prompt.show{display:flex}
+/* the opening line is a sentence, not a key hint: no key cap, and it may wrap on a narrow phone */
+#prompt[data-mode="tour"] kbd{display:none}
+#prompt[data-mode="tour"]{left:12px; right:12px; transform:none; width:fit-content; margin:0 auto; white-space:normal; text-align:center; line-height:1.25; padding:8px 22px; border-radius:26px}   /* held between both edges and centred by its margins: centred by left:50% it could be no wider than half the screen */
 body:not(.view-drive) #prompt{display:none}
 
 /* card */
@@ -348,7 +351,6 @@ body.cine #tourBar{bottom:calc(9vh + 14px); left:28px; transform:none}
   #menuBtn{padding:0 11px} #tourBtn{padding:0 11px} #soundBtn{width:38px; min-height:38px}
   .sv-nav .seg button{padding:0 7px; font-size:12px; gap:4px} .sv-nav .seg button svg{display:none}
   .sv-hero h1{font-size:34px} .sv-hero .lead{font-size:18px}
-  #touch button{width:58px; height:58px}
 }
 /* landscape phones: short screens get side panels instead of bottom sheets */
 @media (max-height:520px) and (orientation:landscape){
@@ -358,7 +360,6 @@ body.cine #tourBar{bottom:calc(9vh + 14px); left:28px; transform:none}
   #lower{bottom:calc(5vh + 8px); left:16px; max-width:40%} #lower b{font-size:26px} #lower span{font-size:14px}
   body.cine:not(.view-simple) #card{top:0; bottom:0; right:0; left:auto; height:auto; width:56%; max-width:none; border-top:0; border-left:3px solid var(--accent); padding:16px 18px}
   body.cine #tourBar{left:12px; bottom:calc(5vh + 54px); font-size:14px}
-  #touch{bottom:10px} #touch button{width:52px; height:52px}
   body.touch #prompt{bottom:70px}
   #choice{align-items:flex-start; overflow:auto} #choice .box{padding:16px 18px; margin:auto} #choice h2{font-size:22px} #choice p.s{margin:4px 0 12px; font-size:15px}
   #choice .opts{grid-template-columns:repeat(2,minmax(0,1fr))} #choice .opt{padding:12px 14px} #choice .opt b{font-size:18px} #choice .opt span{font-size:14px} #choice .foot{display:none}
@@ -367,9 +368,6 @@ body.cine #tourBar{bottom:calc(9vh + 14px); left:28px; transform:none}
 }
 #choice .box{max-height:calc(100% - 20px); overflow:auto}
 
-#touch .alt{display:flex; flex-direction:column; gap:6px}
-#touch .alt button{flex:1 1 0; height:auto; min-height:0; gap:4px; font-size:13px; font-weight:700}
-#touch .alt button:active{background:var(--accent); color:#0A0E16; border-color:var(--accent)}
 
 /* centred hero: headline, live-city stage with soft glow, glass stats bar (inspired by Maaz's reference) */
 .sv-hero2{display:flex; flex-direction:column; align-items:center; text-align:center; padding:70px 0 56px}
@@ -423,12 +421,26 @@ body.view-simple #card{left:50%; top:50%; right:auto; bottom:auto; transform:tra
 }
 
 /* touch */
-#touch{position:absolute; left:0; right:0; bottom:16px; z-index:12; display:none; justify-content:space-between; padding:0 16px; pointer-events:none}
-#touch .pad{display:flex; gap:10px; pointer-events:auto}
-#touch button{width:64px; height:64px; border-radius:14px; border:1px solid var(--line); background:var(--panel); color:var(--text); display:flex; align-items:center; justify-content:center; touch-action:none; user-select:none; -webkit-user-select:none}
+/* phone controls, laid out the way phone games lay them out: a thumb stick bottom left, round buttons bottom right */
+#touch{position:absolute; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom,0px)); z-index:12; display:none; justify-content:space-between; align-items:flex-end; padding:0 18px; pointer-events:none}
+#touch .stick{position:relative; width:136px; height:136px; border-radius:50%; pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none; background:radial-gradient(circle, rgba(255,255,255,.16) 0 34%, rgba(10,14,22,.42) 35% 100%); border:2px solid rgba(255,255,255,.6); box-shadow:0 6px 22px rgba(0,0,0,.3)}
+#touch .stick.on{border-color:var(--accent)}
+#touch .stick .knob{position:absolute; left:50%; top:50%; width:44%; height:44%; margin:-22% 0 0 -22%; border-radius:50%; background:var(--accent); border:2px solid #fff; box-shadow:0 4px 12px rgba(0,0,0,.4); pointer-events:none; will-change:transform}
+#touch .acts{position:relative; width:180px; height:164px; pointer-events:none}
+#touch .acts button{position:absolute; pointer-events:auto; border-radius:50%; border:2px solid rgba(255,255,255,.6); background:rgba(10,14,22,.55); color:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; touch-action:none; user-select:none; -webkit-user-select:none; box-shadow:0 6px 18px rgba(0,0,0,.3)}
+#touch .a-boost{right:0; bottom:0; width:84px; height:84px; background:var(--accent) !important; color:#0A0E16 !important; border-color:#fff !important}
+#touch .a-up, #touch .a-down{width:62px; height:62px}
+#touch .a-up{right:8px; bottom:94px}
+#touch .a-down{right:94px; bottom:8px}
+#touch .acts button.on{transform:scale(.92); background:#fff; color:#0A0E16}
+#touch .a-boost.on{box-shadow:0 0 0 6px rgba(255,255,255,.35)}
+/* smaller on a narrow phone and on a phone held sideways. These come after the rules above so that they win */
+@media (max-width:420px){ #touch{padding:0 12px} #touch .stick{width:124px; height:124px} #touch .acts{width:164px; height:150px} #touch .a-boost{width:76px; height:76px} #touch .a-up, #touch .a-down{width:56px; height:56px} #touch .a-up{right:10px; bottom:86px} #touch .a-down{right:86px; bottom:10px} }
+@media (max-height:520px) and (orientation:landscape){ #touch{bottom:10px} #touch .stick{width:116px; height:116px} #touch .acts{width:156px; height:142px} #touch .a-boost{width:72px; height:72px} #touch .a-up, #touch .a-down{width:52px; height:52px} #touch .a-up{right:10px; bottom:82px} #touch .a-down{right:82px; bottom:10px} }
 body.touch.view-drive #touch{display:flex}
 body.touch .guide .keys{display:none}
-body.touch #prompt{bottom:96px} body.touch #prompt kbd{display:none}
+body.touch #prompt{bottom:176px} body.touch #prompt kbd{display:none}
+@media (max-height:520px) and (orientation:landscape){ body.touch #prompt{bottom:14px} }
 
 /* loader */
 #loader{position:absolute; inset:0; z-index:60; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; background:#14213D; color:#EEF2F8; transition:opacity .6s}
@@ -453,7 +465,7 @@ body.touch #prompt{bottom:96px} body.touch #prompt kbd{display:none}
   .seg button .t{display:none}
   .guide{display:none}
   #card{left:10px; right:10px; bottom:10px; width:auto; max-width:none; max-height:56%}
-  body.touch.view-drive #card{bottom:92px; max-height:50%}
+  body.touch.view-drive #card{bottom:176px; max-height:46%}
 }
 @media (prefers-reduced-motion: reduce){ #loader{transition:none} .seg button.new::after{animation:none} }
 

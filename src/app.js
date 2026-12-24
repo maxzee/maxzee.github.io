@@ -1532,8 +1532,9 @@ const welcomeScreen = new THREE.Mesh(new THREE.PlaneGeometry(24, 12), welcomeMat
 function paintTexture() {
   const c = document.createElement("canvas"); c.width = 1024; c.height = 220; const x = c.getContext("2d");
   x.fillStyle = "rgba(20,33,61,.85)"; x.textAlign = "center";
-  x.font = "700 78px Rajdhani, sans-serif"; x.fillText("W A S D  TO DRIVE", 512, 92, 980);
-  x.font = "700 50px Rajdhani, sans-serif"; x.fillText("SHIFT BOOST  ·  HOLD F FLY UP  ·  HOLD E FLY DOWN  ·  E OPEN", 512, 178, 980);
+  const thumbs = document.body.classList.contains("touch");   /* a phone has a thumb stick and buttons, not keys */
+  x.font = "700 78px Rajdhani, sans-serif"; x.fillText(thumbs ? "PUSH THE STICK TO DRIVE" : "W A S D  TO DRIVE", 512, 92, 980);
+  x.font = "700 50px Rajdhani, sans-serif"; x.fillText(thumbs ? "HOLD UP TO FLY  ·  HOLD BOOST TO GO FAST  ·  TAP A BILLBOARD TO WATCH" : "SHIFT BOOST  ·  HOLD F FLY UP  ·  HOLD E FLY DOWN  ·  E OPEN", 512, 178, 980);
   return new THREE.CanvasTexture(c);
 }
 const paint = new THREE.Mesh(new THREE.PlaneGeometry(20, 4.3), new THREE.MeshBasicMaterial({ map: paintTexture(), transparent: true }));
@@ -1577,7 +1578,7 @@ function infoTexture(kind) {
     x.fillStyle = "#B8C3D6"; x.font = "600 36px Rajdhani, sans-serif"; x.fillText("Open to freelance projects and full-time roles in Unity or Unreal.", 50, 265, W);
     x.fillStyle = "#7EE08F"; x.font = "700 46px Rajdhani, sans-serif"; x.fillText(EMAIL, 50, 360, W);
     x.fillStyle = "#EEF2F8"; x.font = "700 40px Rajdhani, sans-serif"; x.fillText(GITHUB.replace(/^https?:\/\//, ""), 50, 425, W);
-    x.fillStyle = "#B8C3D6"; x.font = "600 32px Rajdhani, sans-serif"; x.fillText("Park on the ring and press E for buttons to email me or start a project.", 50, 510, W);
+    x.fillStyle = "#B8C3D6"; x.font = "600 32px Rajdhani, sans-serif"; x.fillText(document.body.classList.contains("touch") ? "Park on the ring and tap Open for buttons to email me or start a project." : "Park on the ring and press E for buttons to email me or start a project.", 50, 510, W);
   }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t;
 }
@@ -2498,7 +2499,7 @@ const thrust = {
 };
 const under = new THREE.Mesh(new THREE.CircleGeometry(2.8, 24), new THREE.MeshBasicMaterial({ color: 0x6FE3FF, transparent: true, opacity: 0.25 })); under.rotation.x = -Math.PI / 2; under.position.y = 0.06; car.add(under);
 const carLight = new THREE.PointLight(0x6FE3FF, 1.2, 16); carLight.position.y = 1.5; car.add(carLight);
-const state = { x: plazaC.x, z: plazaC.z + 18, h: Math.PI, v: 0 };
+const state = { x: plazaC.x, z: plazaC.z + 42, h: Math.PI, v: 0 };   /* back from the welcome sign, so that the opening shot holds the sign and the billboards beyond it */
 
 /* traffic: small cars looping two ring roads in both directions */
 /* ---------- street life: the city presented the way an open-world game presents one ----------
@@ -2637,7 +2638,12 @@ const map = { KeyW: "up", ArrowUp: "up", KeyS: "down", ArrowDown: "down", KeyA: 
   KeyF: "rise", Space: "rise", NumpadAdd: "rise", PageUp: "rise", KeyC: "sink", NumpadSubtract: "sink", PageDown: "sink" };
 /* hover flight: hold F (Space, Numpad +, Page Up) to climb, hold E (C, Numpad -, Page Down) to descend.
    E is shared with "open the building": on the ground beside a ring a fresh press opens it, anywhere else it descends. */
-const fly = { on: false, alt: 0, target: 0, vy: 0 };
+/* The ship starts in the air, level with the billboards and facing them. On the ground a visitor saw the street, not the work, and had
+   to find out how to fly before any billboard came into view. `opening` holds until the visitor does something: while it holds, the
+   prompt says what to do first */
+const START_ALT = 22;
+const fly = { on: true, alt: START_ALT, target: START_ALT, vy: 0 }; document.body.classList.add("flying");
+let opening = true, openK = 1;   /* openK: how much of the opening shot the camera still holds, 1 at the start, easing to 0 once the visitor acts */
 
 /* ---------- sound ----------
    Quiet, and made here rather than loaded from files: a low hum over the city, the wash of the sea near the shore, wind up high, the
@@ -2751,18 +2757,40 @@ window.addEventListener("keydown", (e) => {
   if (map[e.code] && (touring || auto)) { endTour(); cancelAuto(); }
 });
 window.addEventListener("keyup", (e) => { if (map[e.code]) keys[map[e.code]] = false; if (e.code === "KeyE") keys.sink = false; });
-window.addEventListener("blur", () => Object.keys(keys).forEach((k) => keys[k] = false));
+window.addEventListener("blur", () => { Object.keys(keys).forEach((k) => keys[k] = false); stick.x = stick.y = 0; });
+/* phone controls, as phone games have them. The thumb stick on the left drives: up to go, down to brake and reverse, sideways to turn,
+   each by as much as it is pushed. stick.x and stick.y run from -1 to 1; stick.id is the finger that holds it, -1 for none */
+const stick = { x: 0, y: 0, id: -1 }, THUMBS = document.body.classList.contains("touch");   /* THUMBS: a phone or tablet, so the words on screen name its buttons and not keys */
+{
+  const el = $("stick"), knob = el && el.querySelector(".knob");
+  const set = (x, y, reach) => {
+    stick.x = x; stick.y = y; keys.up = y > 0.3; keys.down = y < -0.4;
+    knob.style.transform = "translate(" + (x * reach).toFixed(1) + "px," + (-y * reach).toFixed(1) + "px)";
+  };
+  const aim = (e) => {
+    const r = el.getBoundingClientRect(), reach = (r.width - knob.offsetWidth) / 2 + 8;   /* how far the knob travels from the middle */
+    let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2); const d = Math.hypot(dx, dy);
+    if (d > reach) { dx *= reach / d; dy *= reach / d; }
+    set(dx / reach, -dy / reach, reach);
+  };
+  const drop = (e) => { if (e.pointerId !== stick.id) return; stick.id = -1; el.classList.remove("on"); set(0, 0, 0); };
+  if (el && knob) {
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); if (stick.id !== -1) return; stick.id = e.pointerId; try { el.setPointerCapture(e.pointerId); } catch (err) { /* a finger already lifted */ } el.classList.add("on"); aim(e); });
+    el.addEventListener("pointermove", (e) => { if (e.pointerId === stick.id) aim(e); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => el.addEventListener(ev, drop));
+  }
+}
 document.querySelectorAll("#touch button").forEach((b) => {
   const k = b.dataset.k;
   if (!k) return;
-  const on = (e) => { e.preventDefault(); keys[k] = true; }, off = () => { keys[k] = false; };
+  const on = (e) => { e.preventDefault(); keys[k] = true; b.classList.add("on"); }, off = () => { keys[k] = false; b.classList.remove("on"); };
   b.addEventListener("pointerdown", on); b.addEventListener("pointerup", off); b.addEventListener("pointerleave", off); b.addEventListener("pointercancel", off);
 });
-$("prompt").addEventListener("click", () => { if ($("prompt").dataset.mode === "land") land(); else if (near >= 0) openStop(near); });
+$("prompt").addEventListener("click", () => { const mode = $("prompt").dataset.mode; if (mode === "tour") { opening = false; startTour(); } else if (mode === "land") land(); else if (near >= 0) openStop(near); });
 
 /* spectate orbit */
 const orbit = { theta: 0.7, phi: 0.95, r: 190 * SCALE, target: new THREE.Vector3(0, 6, 0), goal: new THREE.Vector3(0, 6, 0), goalR: 190 * SCALE, last: 0 };
-if (window.__ui) window.__city = { THREE, renderer, state, fly, orbit, camera, buildings, figures, colliders, insideCollider, moveWithCollisions, ceilingAbove, keys, SHIP_R, SHIP_TOP, cityFrame, sound, setFrameCap: (s) => { frameCap = s; } };
+if (window.__ui) window.__city = { THREE, renderer, state, fly, orbit, camera, buildings, figures, colliders, insideCollider, moveWithCollisions, ceilingAbove, keys, stick, SHIP_R, SHIP_TOP, cityFrame, sound, setFrameCap: (s) => { frameCap = s; } };
 const ptrs = new Map(); let down = null, pinch0 = 0, r0 = 0;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 canvas.addEventListener("pointerdown", (e) => {
@@ -3041,10 +3069,13 @@ function cityFrame(now) {
   { const diff = fly.target - fly.alt, rate = Math.sign(diff) * Math.min(Math.abs(diff) * 1.6, 9); fly.vy = rate; fly.alt += rate * dt; if (Math.abs(diff) < 0.02) fly.alt = fly.target; }
   if (!fly.on && fly.alt < 0.05) { fly.alt = 0; document.body.classList.remove("flying"); }
   const max = (keys.boost ? 62 : 38) * (fly.on ? 1.3 : 1), acc = keys.boost ? 60 : 34;
-  if (auto) state.v = 0; else if (driving && keys.up) state.v += acc * dt; else if (driving && keys.down) state.v -= acc * 1.2 * dt; else state.v *= Math.pow(0.25, dt);
+  /* the thumb stick pushed part of the way holds part of the speed; eased back gently, the ship slows to it and does not jolt */
+  const top = max * (stick.id !== -1 && keys.up ? 0.45 + 0.55 * Math.min(1, (stick.y - 0.3) / 0.6) : 1);
+  if (auto) state.v = 0; else if (driving && keys.up) state.v = state.v > top ? Math.max(top, state.v - 50 * dt) : Math.min(top, state.v + acc * dt); else if (driving && keys.down) state.v -= acc * 1.2 * dt; else state.v *= Math.pow(0.25, dt);
   state.v = Math.max(-14, Math.min(max, state.v));
   if (Math.abs(state.v) < 0.3 && !(driving && (keys.up || keys.down))) state.v = 0;
-  const turn = driving ? (keys.left ? 1 : 0) - (keys.right ? 1 : 0) : 0;
+  const lean = Math.abs(stick.x) > 0.15 ? -Math.sign(stick.x) * Math.min(1, (Math.abs(stick.x) - 0.15) / 0.65) : 0;   /* the thumb stick turns by as much as it leans */
+  const turn = driving ? Math.max(-1, Math.min(1, (keys.left ? 1 : 0) - (keys.right ? 1 : 0) + lean)) : 0;
   state.h += turn * dt * (1.6 + Math.min(Math.abs(state.v), 30) * 0.03) * (state.v < -0.5 ? -1 : 1);
   if (!auto) moveWithCollisions(Math.sin(state.h) * state.v * dt, Math.cos(state.h) * state.v * dt);
   /* descending onto a roof, a board or anything else solid is blocked: hold height above it */
@@ -3070,7 +3101,10 @@ function cityFrame(now) {
     const fx = Math.sin(state.h), fz = Math.cos(state.h);
     const focusIdx = arrivedIdx >= 0 ? arrivedIdx : (auto ? -1 : near);
     frame += ((focusIdx >= 0 && Math.abs(state.v) < 12 ? 1 : 0) - frame) * (1 - Math.pow(0.08, dt));
-    const dist = 19 + Math.max(state.v, 0) * 0.1, height = 11;
+    /* the opening shot stands further back and higher and looks further ahead, so the ship sits low in the picture and the billboards
+       fill it; the first thing the visitor does eases it into the chase camera */
+    openK += ((opening ? 1 : 0) - openK) * (1 - Math.pow(0.12, dt));
+    const dist = 19 + Math.max(state.v, 0) * 0.1 + 14 * openK, height = 11 + 6 * openK;
     camPos.set(state.x - fx * dist, height + alt * 0.95, state.z - fz * dist);
     /* keep the camera out of buildings: pull it toward the car (and lift it) if the path is blocked */
     const ddx = camPos.x - state.x, ddz = camPos.z - state.z; let clear = 1;
@@ -3093,7 +3127,7 @@ function cityFrame(now) {
     }
     setHidden(fitW > 0.5 ? occludersOf(arrivedIdx, fitPos) : []);
     if (camSnap) { camera.position.copy(camPos); camSnap = false; } else camera.position.lerp(camPos, 1 - Math.pow(auto ? 0.0002 : 0.002, rawDt));
-    look3.set(state.x + fx * 12, 5 + alt * 0.85, state.z + fz * 12);
+    look3.set(state.x + fx * (12 + 60 * openK), 5 + alt * 0.85 + 5 * openK, state.z + fz * (12 + 60 * openK));
     if (fitW > 0.01) look3.lerp(bannerAim, fitW);
     camera.lookAt(look3);
   } else {
@@ -3114,8 +3148,10 @@ function cityFrame(now) {
     b.pad.scale.set(pulse, pulse, 1); b.pad.material.opacity = b.i === near ? 1 : 0.7;
     b.sprite.scale.set(driving ? 16 : 24, driving ? 4 : 6, 1);
   });
+  if (opening && (touring || auto || keys.up || keys.down || keys.left || keys.right || keys.rise || keys.sink || Math.abs(stick.x) > 0.15 || document.body.classList.contains("theater"))) opening = false;
   if (near >= 0 && introDone) { $("promptText").textContent = "Open " + stopInfo(near).name; $("prompt").classList.add("show"); $("prompt").dataset.mode = "open"; }
-  else if (driving && fly.on && introDone) { $("promptText").textContent = overRoof(state.x, state.z) ? "Flying: hold F to climb, E to descend" : "Hold E to land"; $("prompt").classList.add("show"); $("prompt").dataset.mode = "land"; }
+  else if (driving && opening && introDone) { $("promptText").textContent = THUMBS ? "Tap a billboard to watch it, or tap here for the tour" : "Click a billboard to watch it, or click here for the tour"; $("prompt").classList.add("show"); $("prompt").dataset.mode = "tour"; }
+  else if (driving && fly.on && introDone) { $("promptText").textContent = overRoof(state.x, state.z) ? (THUMBS ? "Flying: hold Up to climb, Down to descend" : "Flying: hold F to climb, E to descend") : THUMBS ? "Tap here to land" : "Hold E to land"; $("prompt").classList.add("show"); $("prompt").dataset.mode = "land"; }
   else $("prompt").classList.remove("show");
 
   if (!reduceMotion) { holo.rotation.y += dt; ring.rotation.z += dt * 0.4; }

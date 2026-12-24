@@ -460,14 +460,11 @@ export function bodyHTML(projects: Project[], profile: Profile, reel: Showreel) 
   </aside>
 
   <div id="touch">
-    <div class="pad">
-      <button type="button" data-k="left" aria-label="Steer left"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
-      <div class="alt"><button type="button" data-k="rise" aria-label="Fly up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg>Up</button><button type="button" data-k="sink" aria-label="Fly down"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg>Down</button></div>
-      <button type="button" data-k="right" aria-label="Steer right"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
-    </div>
-    <div class="pad">
-      <button type="button" data-k="down" aria-label="Brake and reverse"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"></path></svg></button>
-      <button type="button" data-k="up" aria-label="Accelerate"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"></path></svg></button>
+    <div class="stick" id="stick" role="group" aria-label="Thumb stick: push up to drive, pull down to brake, push sideways to turn"><i class="knob"></i></div>
+    <div class="acts">
+      <button type="button" data-k="rise" class="a-up" aria-label="Fly up"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"></path></svg><span>Up</span></button>
+      <button type="button" data-k="sink" class="a-down" aria-label="Fly down"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"></path></svg><span>Down</span></button>
+      <button type="button" data-k="boost" class="a-boost" aria-label="Boost"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg><span>Boost</span></button>
     </div>
   </div>
 
