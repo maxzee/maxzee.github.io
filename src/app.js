@@ -379,10 +379,13 @@ if (gl) startCity();
 
 function startCity() {
 const canvas = $("scene");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-/* phones and tablets: lower pixel ratio and no real-time shadows to keep frame rate up */
+/* phones and tablets: lower pixel ratio, no real-time shadows and no edge smoothing (it costs a phone's graphics chip a great deal, and
+   on a dense phone screen its absence hardly shows), to keep the frame rate up */
 const LOWPOWER = window.matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 820;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LOWPOWER ? 1.5 : 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOWPOWER, powerPreference: "high-performance" });
+/* PR_MAX is the sharpest the picture is drawn, PR_MIN the softest tuneQuality() may take it to on a device that cannot keep up */
+const PR_MAX = Math.min(window.devicePixelRatio || 1, LOWPOWER ? 1.5 : 2), PR_MIN = Math.min(PR_MAX, LOWPOWER ? 0.75 : 1);
+renderer.setPixelRatio(PR_MAX);
 const scene = new THREE.Scene();
 const NIGHT = new THREE.Color(0x070A12), BLUE = new THREE.Color(0x0B2447);
 /* day sky: a large gradient dome (more reliable than a background texture) */
@@ -473,13 +476,16 @@ const lawnOffset = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffset
 const lawnMats = { day: new THREE.MeshStandardMaterial({ color: 0x8CC56B, roughness: 1, ...lawnOffset }), night: new THREE.MeshStandardMaterial({ color: 0x14261A, roughness: 1, ...lawnOffset }) };
 const plotLineMat = new THREE.LineBasicMaterial({ color: 0x2FBF63 });
 const lawnAt = {};   /* each lot's plain lawn, by "i,j": the street kit swaps it for a mown one */
+const slabGeos = [], plotLinePts = [];   /* every lot's slab is one mesh and every plot outline one set of lines: a mesh apiece was fifty draw calls */
 for (let i = 0; i < NX; i++) for (let j = 0; j < NZ; j++) {
   const c = lotCenter(i, j);
-  const w = dual(new THREE.Mesh(new THREE.BoxGeometry(LOT, 0.3, LOT), walkMats.day), walkMats.day, walkMats.night); w.position.set(c.x, 0.15, c.z); w.receiveShadow = true; world.add(w); notBp.push(w);
+  { const sg = new THREE.BoxGeometry(LOT, 0.3, LOT); sg.translate(c.x, 0.15, c.z); slabGeos.push(sg); }
   const lawn = dual(new THREE.Mesh(new THREE.PlaneGeometry(LOT - 6, LOT - 6), lawnMats.day), lawnMats.day, lawnMats.night); lawn.rotation.x = -Math.PI / 2; lawn.position.set(c.x, 0.33, c.z); lawn.receiveShadow = true; world.add(lawn); notBp.push(lawn); lawnAt[i + "," + j] = lawn;
   const o = LOT / 2 - 0.4, pts = [[-o, -o], [o, -o], [o, o], [-o, o]].map(([dx, dz]) => new THREE.Vector3(c.x + dx, 0.34, c.z + dz));
-  const loop = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), plotLineMat); world.add(loop); dayOnly.push(loop);
+  for (let q = 0; q < 4; q++) plotLinePts.push(pts[q], pts[(q + 1) % 4]);
 }
+{ const slabs = dual(new THREE.Mesh(BufferGeometryUtils.mergeBufferGeometries(slabGeos), walkMats.day), walkMats.day, walkMats.night); slabs.receiveShadow = true; world.add(slabs); notBp.push(slabs);
+  const outlines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(plotLinePts), plotLineMat); world.add(outlines); dayOnly.push(outlines); }
 
 /* ---------- street and ground detail ----------
    On every stretch of street between two junctions: a double yellow centre line, lane-edge lines, stop lines, parking bays where cars park,
@@ -1467,7 +1473,7 @@ function mountBoard(holder, p, i, c, dim, col) {
 }
 /* play a banner's video only while the camera is close, and at most the 4 nearest at once, to save battery;
    nothing plays while the theater is open (it covers the city) */
-const BANNER_PLAY_R = 110 * PITCH / 46, BANNER_PLAY_MAX = 4;
+const BANNER_PLAY_R = 110 * PITCH / 46, BANNER_PLAY_MAX = LOWPOWER ? 2 : 4;   /* each playing video is decoded and sent to the graphics chip every frame of it: two is what a phone carries well */
 function updateBanners() {
   const off = view === "simple" || document.body.classList.contains("theater"), near = [];
   buildings.forEach((b) => {
@@ -1670,29 +1676,40 @@ const SEA_COMMON = `
     }
     float isle(vec2 p, vec4 s){ vec2 d = p - s.xy; float a = atan(d.y, d.x); return length(d) - s.z * uIsleW * (1.0 + 0.14 * sin(a * 3.0 + s.w) + 0.09 * sin(a * 5.0 + s.w * 2.0)); }
     float shore(vec2 p){ return min(sdBox(p, vec2(0.0), uLand) - beachW(p) * uWater, min(isle(p, uIsle[0]), isle(p, uIsle[1]))); }`;
+/* LITE (phones): out at sea the distance to the shore comes from the mesh's corners and is not worked out again for every pixel, and
+   the three finest ripples are left out. Near the shore, where the foam needs it exact, it is worked out per pixel as on a computer */
 const seaMat = new THREE.ShaderMaterial({
-  uniforms: seaUniforms, fog: true,
+  uniforms: seaUniforms, fog: true, defines: LOWPOWER ? { LITE: 1 } : {},
   vertexShader: SEA_COMMON + `
-    varying vec3 vW; varying float vCalm;
+    varying vec3 vW; varying float vCalm, vSd;
     #include <fog_pars_vertex>
     void main(){
       vec4 wp = modelMatrix * vec4(position, 1.0);
-      vCalm = mix(0.1, 1.0, smoothstep(2.0, 70.0, shore(wp.xz)));   /* the swell dies away toward the shore */
+      vSd = shore(wp.xz);
+      vCalm = mix(0.1, 1.0, smoothstep(2.0, 70.0, vSd));   /* the swell dies away toward the shore */
       wp.y += (sin(wp.x*0.045+uTime*0.8)*0.45 + sin(wp.z*0.06+uTime*1.05)*0.35 + sin((wp.x+wp.z)*0.12+uTime*1.6)*0.18) * vCalm; vW = wp.xyz;
       vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
     }`,
   /* the surface is shaded per pixel from the slope of a field of ripples, so the mesh's own cells never show */
   fragmentShader: SEA_COMMON + `
-    uniform float uGlint, uFoam; uniform vec3 uDeep, uShallow, uSky, uSun; varying vec3 vW; varying float vCalm;
+    uniform float uGlint, uFoam; uniform vec3 uDeep, uShallow, uSky, uSun; varying vec3 vW; varying float vCalm, vSd;
     #include <common>
     #include <fog_pars_fragment>
     vec2 ripple(vec2 p, vec2 k, float w, float a){ return k * a * cos(dot(p, k) + uTime * w); }
     void main(){
-      vec2 p = vW.xz; float sd = shore(p);
+      vec2 p = vW.xz;
+      #ifdef LITE
+      float sd = vSd; if (sd < 60.0) sd = shore(p);
+      #else
+      float sd = shore(p);
+      #endif
       vec2 g = ripple(p, vec2(0.045, 0.0), 0.8, 0.45) + ripple(p, vec2(0.0, 0.06), 1.05, 0.35) + ripple(p, vec2(0.12, 0.12), 1.6, 0.18);
       vec2 q = p + 5.0 * vec2(sin(p.y * 0.071 + uTime * 0.2), sin(p.x * 0.063 - uTime * 0.17));   /* the small ripples are bent out of line, so their glints do not fall in rows */
-      g = g * vCalm + ripple(q, vec2(0.62, 0.31), 2.1, 0.11) + ripple(q, vec2(-0.27, 0.78), -1.7, 0.09) + ripple(q, vec2(1.25, -0.85), 2.9, 0.035) + ripple(q, vec2(0.9, 1.6), -2.4, 0.022) + ripple(q, vec2(-0.71, -0.43), 1.3, 0.05);
+      g = g * vCalm + ripple(q, vec2(0.62, 0.31), 2.1, 0.11) + ripple(q, vec2(-0.27, 0.78), -1.7, 0.09);
+      #ifndef LITE
+      g += ripple(q, vec2(1.25, -0.85), 2.9, 0.035) + ripple(q, vec2(0.9, 1.6), -2.4, 0.022) + ripple(q, vec2(-0.71, -0.43), 1.3, 0.05);
+      #endif
       vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), v = normalize(cameraPosition - vW);
       float fres = pow(1.0 - max(dot(n, v), 0.0), 3.0);
       /* pale over the sand at the water's edge, turquoise in the shallows, deep blue far out */
@@ -1712,7 +1729,7 @@ const seaMat = new THREE.ShaderMaterial({
       #include <fog_fragment>
     }`,
 });
-const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 160, 160), seaMat);
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, LOWPOWER ? 96 : 160, LOWPOWER ? 96 : 160), seaMat);
 sea.rotation.x = -Math.PI / 2; sea.position.y = SEA_Y; scene.add(sea); notBp.push(sea);
 function seaLook(mode) {
   const day = mode === "day";
@@ -2398,10 +2415,18 @@ const cloudDrift = [], birds = [];
 {
   const pc = document.createElement("canvas"); pc.width = pc.height = 128; const px = pc.getContext("2d"), gr = px.createRadialGradient(64, 64, 0, 64, 64, 64);
   gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.35, "rgba(255,255,255,.85)"); gr.addColorStop(0.7, "rgba(255,255,255,.3)"); gr.addColorStop(1, "rgba(255,255,255,0)"); px.fillStyle = gr; px.fillRect(0, 0, 128, 128);
-  const puff = new THREE.CanvasTexture(pc), cm = [0xFFFFFF, 0xE9EEF5, 0xB9C4D6].map((col, k) => new THREE.SpriteMaterial({ map: puff, color: col, opacity: 0.95 - k * 0.05, transparent: true, depthWrite: false, fog: false }));
-  let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, NC = LOWPOWER ? 8 : 16;
-  for (let k = 0; k < NC; k++) { const g = new THREE.Group(), L = 24 + rnd() * 30, n = Math.round(L * (LOWPOWER ? 0.45 : 0.7));
-    for (let q = 0; q < n; q++) { const u = rnd() * 2 - 1, edge = 1 - u * u, y = rnd() * rnd() * 15 * edge, base = rnd() < 0.3, sp = new THREE.Sprite(cm[base ? 2 : y > 4 ? 0 : 1]), sc = (14 + rnd() * 14) * (0.55 + edge * 0.6); sp.scale.set(sc * 1.25, sc, 1); sp.position.set(u * L, base ? -1.5 - rnd() * 1.5 : y, (rnd() - 0.5) * 12); g.add(sp); }
+  /* Each cloud is many soft puffs, painted once onto its own picture and shown as a single sprite. As separate sprites they were a
+     draw call apiece, several hundred in all, each blended over the last: a heavy load for a phone, and from the city the clouds are
+     far enough away that one flat picture looks the same */
+  const tint = ["#FFFFFF", "#E9EEF5", "#B9C4D6"].map((col) => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.fillStyle = col; x.fillRect(0, 0, 128, 128); x.globalCompositeOperation = "destination-in"; x.drawImage(pc, 0, 0); return c; });
+  let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, NC = LOWPOWER ? 8 : 16, PX = LOWPOWER ? 3 : 5;   /* PX: picture pixels to one unit of cloud */
+  for (let k = 0; k < NC; k++) { const g = new THREE.Group(), L = 24 + rnd() * 30, n = Math.round(L * (LOWPOWER ? 0.45 : 0.7)), puffs = [];
+    for (let q = 0; q < n; q++) { const u = rnd() * 2 - 1, edge = 1 - u * u, y = rnd() * rnd() * 15 * edge, base = rnd() < 0.3, kind = base ? 2 : y > 4 ? 0 : 1, sc = (14 + rnd() * 14) * (0.55 + edge * 0.6); puffs.push({ kind, w: sc * 1.25, h: sc, x: u * L, y: base ? -1.5 - rnd() * 1.5 : y, z: (rnd() - 0.5) * 12 }); }
+    puffs.sort((p1, p2) => p1.z - p2.z);   /* furthest first, as separate sprites would have been drawn */
+    const x0 = Math.min(...puffs.map((f) => f.x - f.w / 2)), x1 = Math.max(...puffs.map((f) => f.x + f.w / 2)), y0 = Math.min(...puffs.map((f) => f.y - f.h / 2)), y1 = Math.max(...puffs.map((f) => f.y + f.h / 2));
+    const cv = document.createElement("canvas"); cv.width = Math.ceil((x1 - x0) * PX); cv.height = Math.ceil((y1 - y0) * PX); const cx = cv.getContext("2d");
+    puffs.forEach((f) => { cx.globalAlpha = 0.95 - f.kind * 0.05; cx.drawImage(tint[f.kind], (f.x - f.w / 2 - x0) * PX, (y1 - f.y - f.h / 2) * PX, f.w * PX, f.h * PX); });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, fog: false })); sp.scale.set(x1 - x0, y1 - y0, 1); sp.position.set((x0 + x1) / 2, (y0 + y1) / 2, 0); g.add(sp);
     /* clouds circle the city on a wide ring, so one never drifts through the Spectate camera */
     const a = k / NC * Math.PI * 2 + rnd() * 0.3, r = (250 + rnd() * 170) * SCALE; g.position.set(Math.cos(a) * r, 105 + rnd() * 45, Math.sin(a) * r); clouds.add(g); cloudDrift.push({ g, a, r, sp: 0.004 + rnd() * 0.005 }); }
   const bm = new THREE.MeshBasicMaterial({ color: 0x20242C, side: THREE.DoubleSide }), wg = new THREE.PlaneGeometry(1.3, 0.38); wg.translate(0.65, 0, 0);
@@ -2519,15 +2544,16 @@ function vehicleKit(L, W, bh, cl, ch, cz, wz) {
     tail: mergeGeos([box(0.5, 0.22, 0.06, -W / 2 + 0.4, by + 0.1, -L / 2 - 0.01), box(0.5, 0.22, 0.06, W / 2 - 0.4, by + 0.1, -L / 2 - 0.01)]) };
 }
 const KITS = { car: vehicleKit(4.6, 2.2, 0.8, 2.3, 0.72, -0.25, 1.5), van: vehicleKit(5.2, 2.3, 1.0, 3.5, 1.05, -0.6, 1.7), bus: vehicleKit(10, 2.6, 1.2, 9.4, 1.3, 0, 3.4) };
-const carMats = { glass: new THREE.MeshStandardMaterial({ color: 0x1D2633, metalness: 0.6, roughness: 0.15 }), wheel: new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.9 }), head: new THREE.MeshBasicMaterial({ color: 0xFFF4D6 }), tail: new THREE.MeshBasicMaterial({ color: 0xFF3B3B }), taxi: new THREE.MeshBasicMaterial({ color: 0xFFE9A8 }) };
+const carMats = { body: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.35 }), lamps: new THREE.MeshBasicMaterial({ vertexColors: true }), glass: new THREE.MeshStandardMaterial({ color: 0x1D2633, metalness: 0.6, roughness: 0.15 }), wheel: new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.9 }), head: new THREE.MeshBasicMaterial({ color: 0xFFF4D6 }), tail: new THREE.MeshBasicMaterial({ color: 0xFF3B3B }), taxi: new THREE.MeshBasicMaterial({ color: 0xFFE9A8 }) };
 const CAR_COLS = [0xD94141, 0xF2F2F2, 0x2F6FD6, 0x26282E, 0x3BAA6B, 0x7D8A94, 0x8E5BD9, 0xE8E0C8];
 const taxiSign = new THREE.BoxGeometry(0.8, 0.26, 0.36); taxiSign.translate(0, 2.2, -0.25);
 function makeCar(color, type = "car", taxi = false) {
   const g = new THREE.Group(), K = KITS[type];
-  const b = new THREE.Mesh(K.paint, new THREE.MeshStandardMaterial({ color, metalness: 0.45, roughness: 0.35 })); b.castShadow = true; g.add(b);
-  const cab = new THREE.Mesh(K.cab, carMats.glass); cab.castShadow = true; g.add(cab);
-  g.add(new THREE.Mesh(K.wheels, carMats.wheel), new THREE.Mesh(K.head, carMats.head), new THREE.Mesh(K.tail, carMats.tail));
-  if (taxi) g.add(new THREE.Mesh(taxiSign, carMats.taxi));
+  /* two meshes a vehicle, coloured by their corners: the body (paint, cabin, wheels) and the lamps. As five meshes each, the moving
+     traffic alone was up to a hundred and fifty draw calls */
+  const tint = (geo, hex) => { const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++) { a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; } const out = geo.clone(); out.setAttribute("color", new THREE.BufferAttribute(a, 3)); return out; };
+  const body = new THREE.Mesh(mergeGeos([tint(K.paint, color), tint(K.cab, 0x1D2633), tint(K.wheels, 0x111214)]), carMats.body); body.castShadow = true; g.add(body);
+  g.add(new THREE.Mesh(mergeGeos([tint(K.head, 0xFFF4D6), tint(K.tail, 0xFF3B3B)].concat(taxi ? [tint(taxiSign, 0xFFE9A8)] : [])), carMats.lamps));
   return g;
 }
 /* a lane around the rectangle of streets XL[a]..XL[b] by ZL[c]..ZL[d]: dir 1 keeps the inner lanes, -1 the outer ones, so traffic drives on the right.
@@ -2790,7 +2816,7 @@ $("prompt").addEventListener("click", () => { const mode = $("prompt").dataset.m
 
 /* spectate orbit */
 const orbit = { theta: 0.7, phi: 0.95, r: 190 * SCALE, target: new THREE.Vector3(0, 6, 0), goal: new THREE.Vector3(0, 6, 0), goalR: 190 * SCALE, last: 0 };
-if (window.__ui) window.__city = { THREE, renderer, state, fly, orbit, camera, buildings, figures, colliders, insideCollider, moveWithCollisions, ceilingAbove, keys, stick, SHIP_R, SHIP_TOP, cityFrame, sound, setFrameCap: (s) => { frameCap = s; } };
+if (window.__ui) window.__city = { THREE, renderer, state, fly, orbit, camera, buildings, figures, colliders, insideCollider, moveWithCollisions, ceilingAbove, keys, stick, SHIP_R, SHIP_TOP, cityFrame, sound, setFrameCap: (s) => { frameCap = s; }, quality: () => ({ pr, prCap, frameMs, noGain, PR_MAX, PR_MIN, LOWPOWER }), tuneQuality };
 const ptrs = new Map(); let down = null, pinch0 = 0, r0 = 0;
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 canvas.addEventListener("pointerdown", (e) => {
@@ -3043,6 +3069,23 @@ function insideBuilding(x, y, z) {
   return buildings.some((b) => Math.abs(x - b.center.x) < HALF + 2 && Math.abs(z - b.center.z) < HALF + 2.5 && y < b.h + 2) ||
     colliders.some((c) => c.y0 !== undefined && y > c.y0 - 1 && y < c.h + 1 && insideCollider(c, x, z));   /* raised banner screens */
 }
+/* Keep the picture moving on a device that cannot keep up: when frames run long for a second or so, draw fewer pixels; when they run
+   short for a good while, try a few more. Fewer pixels is the one saving that takes nothing out of the city.
+   - Each cut is on trial for 50 frames. If it did not shorten the frames by an eighth, pixels are not what holds this device back (its
+     screen may be held to 30 frames a second to save power, or its processor is the limit): the cut is undone and no more are made.
+   - A raise that has to be undone within a few seconds marks the level the device can hold (prCap); it is not tried again.
+   - Frames a tenth of a second apart or more are a stall or a page the browser has slowed in the background, not the device's pace */
+let pr = PR_MAX, prCap = PR_MAX, frameMs = 16, slowFor = 0, quickFor = 0, raisedAt = -1e9, tuneFrom = 0, trial = null, noGain = false;
+function tuneQuality(now, rawDt) {
+  if (!tuneFrom) tuneFrom = now + 3000;   /* the first seconds are spent compiling shaders and starting videos: not a fair measure */
+  if (now < tuneFrom || document.hidden || rawDt <= 0 || rawDt >= 0.1 || frameCap != null) return;
+  frameMs += (rawDt * 1000 - frameMs) * 0.1;
+  const setPr = (v) => { pr = v; renderer.setPixelRatio(pr); redrawOnce = true; slowFor = quickFor = 0; };
+  if (trial) { if (++trial.n < 50) return; if (frameMs > trial.ms * 0.88) { setPr(trial.from); noGain = true; } trial = null; return; }
+  if (frameMs > 25) { quickFor = 0; if (!noGain && ++slowFor > 40 && pr > PR_MIN) { if (now - raisedAt < 8000) prCap = Math.max(PR_MIN, +(pr - 0.1).toFixed(2)); trial = { from: pr, ms: frameMs, n: 0 }; setPr(Math.max(PR_MIN, +(pr - (frameMs > 40 ? 0.3 : 0.15)).toFixed(2))); } }
+  else if (frameMs < 18.5) { slowFor = 0; if (++quickFor > 480 && pr < prCap) { raisedAt = now; setPr(Math.min(prCap, +(pr + 0.1).toFixed(2))); } }
+  else { slowFor = 0; quickFor = 0; }
+}
 function step(now) { requestAnimationFrame(step); cityFrame(now); }
 /* one frame of the city. `step` runs it every animation frame; the debug hook can also call it directly, to test with the page hidden */
 function cityFrame(now) {
@@ -3054,6 +3097,7 @@ function cityFrame(now) {
     if (intro >= 1) finishIntro();
   }
   if (view === "simple") { if (hiddenOccluders.length) setHidden([]); renderHero(dt); return; }   /* only the hero city draws in the 2D view */
+  if (introDone) tuneQuality(now, rawDt);
 
   /* guided tour: hover-fly between stops, park, show the case study */
   if (auto) stepAuto(rawDt);
