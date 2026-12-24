@@ -9,9 +9,17 @@ const ffprobe = process.env.FFPROBE ?? ffmpeg.replace(/ffmpeg(\.exe)?$/i, (_, ex
 const force = process.argv.includes("--force");
 const CLIP_SECONDS = 6;
 const REEL_SECONDS = 4;
+const BOARD_ABOVE = 500_000; // bits a second: a full.mp4 heavier than this gets a lighter board.mp4
 
 function duration(file: string) {
   const out = execFileSync(ffprobe, ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file], {
+    encoding: "utf8",
+  });
+  return Number.parseFloat(out.trim());
+}
+
+function bitrate(file: string) {
+  const out = execFileSync(ffprobe, ["-v", "error", "-show_entries", "format=bit_rate", "-of", "csv=p=0", file], {
     encoding: "utf8",
   });
   return Number.parseFloat(out.trim());
@@ -46,19 +54,26 @@ for (const { project, dir } of entries) {
   const start = project.media.start ?? Math.max(0, Math.min(length * 0.2, length - CLIP_SECONDS));
 
   // short silent loop for the building banners
-  if (force || !existsSync(preview) || !existsSync(poster)) {
+  if (force || !existsSync(preview)) {
     run([
       "-ss", start.toFixed(2), "-t", String(CLIP_SECONDS), "-i", source,
       "-an", "-vf", "scale=960:-2:flags=lanczos,fps=30",
       "-c:v", "libx264", "-profile:v", "high", "-pix_fmt", "yuv420p", "-crf", "30", "-preset", "slow",
       "-movflags", "+faststart", preview,
     ]);
-    run([
-      "-ss", (start + 1.5).toFixed(2), "-i", source,
-      "-frames:v", "1", "-vf", "scale=960:-2:flags=lanczos", "-c:v", "libwebp", "-quality", "78", poster,
-    ]);
     console.log(`media: ${project.id} preview ${mb(preview)} MB (from ${start.toFixed(1)}s)`);
     made++;
+  }
+
+  // the thumbnail: a real moment from the clip, hand-picked with media.poster when the default one is dull.
+  // It does not count towards `made`, so a new thumbnail alone never rebuilds the showreel.
+  if (force || !existsSync(poster)) {
+    const at = project.media.poster ?? start + 1.5;
+    run([
+      "-ss", at.toFixed(2), "-i", source,
+      "-frames:v", "1", "-vf", "scale=960:-2:flags=lanczos", "-c:v", "libwebp", "-quality", "78", poster,
+    ]);
+    console.log(`media: ${project.id} poster (from ${at.toFixed(1)}s)`);
   }
 
   // three stills from across the video, used to wrap the building in the game's own art
@@ -88,6 +103,19 @@ for (const { project, dir } of entries) {
       "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", full,
     ]);
     console.log(`media: ${project.id} full ${mb(full)} MB (${Math.round(length)}s)`);
+    made++;
+  }
+
+  // the billboards play the whole video. Where full.mp4 is heavy they get board.mp4: the same video, silent, 640 wide at 24 frames a
+  // second and capped at 380 kbit/s, so four can stream at once on a slow line. A full.mp4 already under 500 kbit/s is used as it is.
+  const board = join(outDir, "board.mp4");
+  if (existsSync(full) && (force || !existsSync(board)) && bitrate(full) > BOARD_ABOVE) {
+    run([
+      "-i", full, "-an", "-vf", "scale=640:-2:flags=lanczos,fps=24",
+      "-c:v", "libx264", "-profile:v", "main", "-pix_fmt", "yuv420p", "-crf", "31", "-preset", "medium",
+      "-maxrate", "380k", "-bufsize", "760k", "-movflags", "+faststart", board,
+    ]);
+    console.log(`media: ${project.id} board ${mb(board)} MB (full is ${mb(full)} MB)`);
     made++;
   }
 }

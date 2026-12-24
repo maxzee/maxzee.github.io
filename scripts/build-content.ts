@@ -57,7 +57,8 @@ function publishedMedia(id: string, dir: string, character?: string) {
     }
   }
   const wraps = [1, 2, 3].map((k) => url(`wrap-${k}.webp`)).filter(Boolean);
-  return { preview: url("preview.mp4"), full: url("full.mp4"), poster: url("poster.webp"), character: url("character.glb"), wraps };
+  // board.mp4: the whole video again, smaller and silent, for the billboards (see scripts/build-media.ts); absent when full.mp4 is already light
+  return { preview: url("preview.mp4"), full: url("full.mp4"), board: url("board.mp4"), poster: url("poster.webp"), character: url("character.glb"), wraps };
 }
 
 function loadProjects() {

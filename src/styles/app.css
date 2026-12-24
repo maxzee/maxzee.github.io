@@ -305,6 +305,8 @@ body.bp #hdr .hb span{color:var(--bp-muted)}
 .lnk{min-height:42px; padding:0 12px; border:0; background:none; color:inherit; font-weight:700; font-size:16px; cursor:pointer; border-radius:8px; text-decoration:none; display:inline-flex; align-items:center}
 .lnk:hover{background:rgba(127,127,127,.12)}
 #tripChip{font-size:14px; font-weight:700; padding:6px 10px; border-radius:999px; border:1px solid var(--line); margin-left:4px}
+#soundBtn{flex:none; width:42px; min-height:42px; padding:0; border-radius:999px; border:1px solid var(--line); background:transparent; color:inherit; cursor:pointer; display:flex; align-items:center; justify-content:center}
+#soundBtn .cross, #soundBtn.off .wave{display:none} #soundBtn.off .cross{display:block} #soundBtn.off{color:var(--muted)}
 #menuBtn{position:relative; min-height:42px; padding:0 14px; border-radius:999px; border:1px solid var(--line); background:transparent; color:inherit; font-weight:700; font-size:15px; cursor:pointer; display:flex; align-items:center; gap:8px}
 #menuBtn.new::after{content:""; position:absolute; top:4px; right:6px; width:8px; height:8px; border-radius:999px; background:#7EE08F; animation:ping 1.8s infinite}
 #drawer{position:absolute; right:12px; top:70px; z-index:32; width:310px; max-width:calc(100% - 24px); max-height:calc(100% - 90px); overflow:auto; padding:16px; display:none; flex-direction:column; gap:10px}
@@ -343,7 +345,7 @@ body.cine #tourBar{bottom:calc(9vh + 14px); left:28px; transform:none}
 @media (max-width:1100px){ #cvLink, #tripChip{display:none !important} }
 @media (max-width:420px){
   #hdr{padding:8px 10px; gap:8px} #hdr .hb b{font-size:19px}
-  #menuBtn{padding:0 11px} #tourBtn{padding:0 11px}
+  #menuBtn{padding:0 11px} #tourBtn{padding:0 11px} #soundBtn{width:38px; min-height:38px}
   .sv-nav .seg button{padding:0 7px; font-size:12px; gap:4px} .sv-nav .seg button svg{display:none}
   .sv-hero h1{font-size:34px} .sv-hero .lead{font-size:18px}
   #touch button{width:58px; height:58px}

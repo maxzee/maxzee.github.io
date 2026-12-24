@@ -50,6 +50,7 @@ visibility: "yes"           # yes | footage-only | pending | no
 media:
   video: media/clip.mp4     # source clip for the preview
   start: 12                 # optional: second to cut the preview from
+  poster: 40                # optional: second of the clip to use as the thumbnail
   character: media/hero.glb # optional: 3D model that stands outside the building
 talk:                       # optional: what the character says while you're parked
   - Hi! This is my game.
@@ -66,7 +67,7 @@ Raw clips stay out of git. For every project that has `media.video`, the media s
 npm run media
 ```
 
-It needs [ffmpeg](https://ffmpeg.org/). If ffmpeg isn't on your `PATH`, set `FFMPEG` to its full path. Outputs go to `public/projects/<id>/preview.mp4`, `full.mp4` and `poster.webp`, and these are committed. Add `-- --force` to regenerate existing ones.
+It needs [ffmpeg](https://ffmpeg.org/). If ffmpeg isn't on your `PATH`, set `FFMPEG` to its full path. Outputs go to `public/projects/<id>/preview.mp4`, `full.mp4` and `poster.webp` (and, where `full.mp4` is over 500 kbit/s, `board.mp4`: the whole video again, 640 wide and silent, which the city's billboards play so they load on a slow connection), and these are committed. Add `-- --force` to regenerate existing ones. The poster is a real frame from the clip: by default the one 1.5 seconds into the preview, or the second you set in `media.poster`. To change a thumbnail, set `media.poster`, delete that project's `poster.webp` and run the script again.
 
 ## Showcase videos
 

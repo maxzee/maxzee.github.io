@@ -25,6 +25,7 @@ export interface SourceProject {
   district: string;
   preview: string;
   full: string;
+  board?: string;
   poster: string;
   character: string;
   wraps: string[];
@@ -46,8 +47,8 @@ export interface Project {
   built: string[];
   results: string;
   stack: [string, string][];
-  // video: the whole clip with sound; loop: the short silent clip for banners
-  media: { video: string; loop: string; poster: string; character: string; wraps: string[] };
+  // video: the whole clip with sound; board: the whole clip, smaller and silent, for the billboards; loop: the short silent clip
+  media: { video: string; board: string; loop: string; poster: string; character: string; wraps: string[] };
   talk: string[];
   links: { label: string; href: string }[];
   visibility: SourceProject["visibility"];
@@ -105,7 +106,7 @@ export function toProject(p: SourceProject): Project {
     built: p.built,
     results: p.results.join(", "),
     stack: p.stack,
-    media: { video: p.full || p.preview, loop: p.preview, poster: p.poster, character: p.character, wraps: p.wraps ?? [] },
+    media: { video: p.full || p.preview, board: p.board || p.full || p.preview, loop: p.preview, poster: p.poster, character: p.character, wraps: p.wraps ?? [] },
     talk: p.talk,
     links: p.links,
     visibility: p.visibility,
@@ -242,6 +243,8 @@ export function bodyHTML(projects: Project[], profile: Profile, reel: Showreel) 
       <a class="lnk" href="#" id="cvLink">CV</a>
       <span id="tripChip" hidden></span>
     </nav>
+    <button type="button" id="soundBtn" aria-pressed="true" aria-label="Sound" title="Sound is on">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"></path><path class="wave" d="M16.5 8.8a4.6 4.6 0 0 1 0 6.4M19.2 6.2a8.3 8.3 0 0 1 0 11.6"></path><path class="cross" d="M17 9.5l5 5M22 9.5l-5 5"></path></svg></button>
     <button type="button" id="menuBtn" aria-expanded="false" aria-controls="drawer">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>Menu</button>
   </header>
@@ -383,7 +386,7 @@ export function bodyHTML(projects: Project[], profile: Profile, reel: Showreel) 
     <div class="sv-wrap">
       <section class="sv-sec" id="sv-exp" aria-labelledby="svExpH">
         <h2 class="sv-h" id="svExpH">Experience</h2>
-        <p class="sv-sub">Five years across studios, agencies and freelance work, newest first.</p>
+        <p class="sv-sub">Six years across studios, agencies and freelance work, newest first.</p>
         <ol class="sv-tl">
           ${timeline}
         </ol>
