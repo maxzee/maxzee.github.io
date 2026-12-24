@@ -2645,7 +2645,8 @@ const fly = { on: false, alt: 0, target: 0, vy: 0 };
    starts then. It falls silent while a video is open (the video has its own sound), on the 1-page site and when the tab is hidden. The
    button in the top bar turns it off, and that choice is remembered. */
 const sound = (() => {
-  const KEY = "maaz.sound", btn = document.getElementById("soundBtn"); let on = true, ctx = null, master = null, L = null, nextBird = 0;
+  const KEY = "maaz.sound", VOLUME = 0.22, btn = document.getElementById("soundBtn"); let on = true;   /* VOLUME: how loud the whole of it is, kept low */
+  let ctx = null, master = null, L = null, nextBird = 0;
   try { on = localStorage.getItem(KEY) !== "off"; } catch (e) { /* storage is closed to us: sound stays on for this visit */ }
   const paint = () => { if (!btn) return; btn.setAttribute("aria-pressed", String(on)); btn.classList.toggle("off", !on); btn.title = on ? "Sound is on" : "Sound is off"; };
   /* two seconds of noise to loop: white, or "brown" (white added up, so it rumbles) */
@@ -2657,9 +2658,11 @@ const sound = (() => {
   const build = () => { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     ctx = new AC(); master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
     L = { city: layer(noise(true), "lowpass", 240, 0.4), sea: layer(noise(false), "bandpass", 620, 0.5), wind: layer(noise(false), "bandpass", 1100, 0.7), bugs: layer(noise(false), "bandpass", 4600, 9) };
-    /* the engine: two notes a fifth apart and a deep one under them, muffled. Their pitch and loudness follow the ship */
-    L.eng = ctx.createGain(); L.eng.gain.value = 0; L.lp = ctx.createBiquadFilter(); L.lp.type = "lowpass"; L.lp.frequency.value = 420; L.lp.connect(L.eng); L.eng.connect(master);
-    L.osc = [["sawtooth", 1, 0.5], ["sawtooth", 1.498, 0.3], ["sine", 0.5, 0.9]].map(([type, mult, vol]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; g.gain.value = vol; o.connect(g); g.connect(L.lp); o.start(); return { o, mult }; });
+    /* the engine: a soft low note with a fainter one an octave above, and a whoosh of air (L.jet). Pure tones, not buzzing ones, and
+       silent when the ship is at rest: a steady drone sounded like a generator and soon grated */
+    L.eng = ctx.createGain(); L.eng.gain.value = 0; L.lp = ctx.createBiquadFilter(); L.lp.type = "lowpass"; L.lp.frequency.value = 260; L.lp.connect(L.eng); L.eng.connect(master);
+    L.osc = [["sine", 1, 0.5], ["triangle", 2, 0.1]].map(([type, mult, vol]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; g.gain.value = vol; o.connect(g); g.connect(L.lp); o.start(); return { o, mult }; });
+    L.jet = layer(noise(false), "bandpass", 420, 0.8);
     /* the crickets' trill: their band of noise turned up and down many times a second */
     const trill = ctx.createOscillator(); L.trill = ctx.createGain(); trill.frequency.value = 23; L.trill.gain.value = 0; trill.connect(L.trill); L.trill.connect(L.bugs.g.gain); trill.start();
     return true; };
@@ -2668,22 +2671,23 @@ const sound = (() => {
   if (btn) btn.addEventListener("click", () => { on = !on; try { localStorage.setItem(KEY, on ? "on" : "off"); } catch (e) { /* not remembered, that is all */ } paint(); if (on) wake(); });
   paint();
   /* the overall volume is set on a timer, not in the frame loop, so the sound still falls silent when the 3D view stops drawing */
-  setInterval(() => { if (!ctx) return; const cl = document.body.classList, hush = !on || document.hidden || cl.contains("theater") || cl.contains("view-simple"); master.gain.setTargetAtTime(hush ? 0 : 0.5, ctx.currentTime, 0.25); }, 250);
+  setInterval(() => { if (!ctx) return; const cl = document.body.classList, hush = !on || document.hidden || cl.contains("theater") || cl.contains("view-simple"); master.gain.setTargetAtTime(hush ? 0 : VOLUME, ctx.currentTime, 0.25); }, 250);
   /* a bird: a short note that slides up or down */
   const chirp = () => { if (!ctx || ctx.state !== "running") return; const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime, f = 2200 + Math.random() * 1800;
     o.type = "sine"; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * (Math.random() < 0.5 ? 1.35 : 0.75), t + 0.12);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.05, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.18); };
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.035, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.18); };
   return {
     /* s says where the listener is and what the ship is doing: low (1 on the ground, 0 high up), town and shore (how near, 0 to 1), speed
        and thrust (0 to 1), ship (is it being flown), night */
     step(s) { if (!ctx || ctx.state !== "running") return; const t = ctx.currentTime, to = (param, v, tc = 0.25) => param.setTargetAtTime(v, t, tc);
-      to(L.city.g.gain, 0.5 * s.town * (0.35 + 0.65 * s.low)); to(L.sea.g.gain, 0.16 * s.shore * (0.75 + 0.25 * Math.sin(t * 0.7)) * (0.4 + 0.6 * s.low));
+      to(L.city.g.gain, 0.4 * s.town * (0.35 + 0.65 * s.low)); to(L.sea.g.gain, 0.16 * s.shore * (0.75 + 0.25 * Math.sin(t * 0.7)) * (0.4 + 0.6 * s.low));
       to(L.wind.g.gain, 0.04 + 0.1 * (1 - s.low) + 0.1 * s.speed); to(L.wind.f.frequency, 800 + 900 * s.speed);
       const bugs = s.night ? 0.012 * s.low : 0; to(L.bugs.g.gain, bugs); to(L.trill.gain, bugs);
-      to(L.eng.gain, s.ship ? 0.05 + 0.13 * s.thrust + 0.07 * s.speed : 0, 0.15); to(L.lp.frequency, 300 + 900 * s.speed + 300 * s.thrust, 0.15);
-      L.osc.forEach(({ o, mult }) => to(o.frequency, (52 + 46 * s.speed + 14 * s.thrust) * mult, 0.12));
+      const push = s.ship ? Math.min(1, 0.7 * s.thrust + 0.5 * s.speed) : 0;   /* how hard the ship is working: nothing at rest */
+      to(L.eng.gain, 0.07 * push, 0.5); to(L.lp.frequency, 220 + 160 * push, 0.4); to(L.jet.g.gain, 0.07 * push, 0.5); to(L.jet.f.frequency, 380 + 520 * s.speed, 0.4);
+      L.osc.forEach(({ o, mult }) => to(o.frequency, (46 + 22 * s.speed + 6 * s.thrust) * mult, 0.35));
       if (!s.night && t > nextBird) { if (nextBird && s.low > 0.3) { chirp(); if (Math.random() < 0.6) setTimeout(chirp, 140 + Math.random() * 120); } nextBird = t + 4 + Math.random() * 9; } },
-    state: () => ({ on, running: !!ctx && ctx.state === "running", master: master ? master.gain.value : 0, layers: L ? { city: L.city.g.gain.value, sea: L.sea.g.gain.value, wind: L.wind.g.gain.value, engine: L.eng.gain.value, note: L.osc[0].o.frequency.value } : null }),
+    state: () => ({ on, running: !!ctx && ctx.state === "running", master: master ? master.gain.value : 0, layers: L ? { city: L.city.g.gain.value, sea: L.sea.g.gain.value, wind: L.wind.g.gain.value, engine: L.eng.gain.value, jet: L.jet.g.gain.value, note: L.osc[0].o.frequency.value } : null }),
   };
 })();
 /* tells the sound what it needs each frame. The surroundings are heard from where the camera is; the engine follows the ship */
