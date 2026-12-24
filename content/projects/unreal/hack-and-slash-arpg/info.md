@@ -19,6 +19,7 @@ tags:
 built: []
 visibility: 'yes'
 media:
+  poster: 114
   video: media/Gameplay.mkv
   showcase:
     tagline: "A third-person action RPG with sword, shield and magic"

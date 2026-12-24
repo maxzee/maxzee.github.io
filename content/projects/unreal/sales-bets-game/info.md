@@ -19,6 +19,7 @@ tags:
 built: []
 visibility: 'yes'
 media:
+  poster: 56
   video: media/SalesBetGame.mp4
 district: unreal
 order: 13

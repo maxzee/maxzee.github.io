@@ -27,6 +27,7 @@ links:
 visibility: 'yes'
 featured: false
 media:
+  poster: 8.5
   video: >-
     media/Enterprise Metaverse Development – Orion Platform (Unity, WebGL,
     Web3).mp4

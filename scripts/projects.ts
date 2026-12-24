@@ -28,6 +28,8 @@ export const projectSchema = z.object({
     .object({
       video: z.string().optional(),
       start: z.number().min(0).optional(),
+      // the second of the clip to use as the thumbnail (see scripts/build-media.ts)
+      poster: z.number().min(0).optional(),
       character: z.string().optional(),
       gallery: z.array(z.string()).default([]),
       // several clips joined into one showcase video (see scripts/showcase.ts)

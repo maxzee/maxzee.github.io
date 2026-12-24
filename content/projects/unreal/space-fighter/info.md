@@ -15,6 +15,7 @@ tags:
 built: []
 visibility: 'yes'
 media:
+  poster: 12
   video: media/Third Person Shooter.mp4
   showcase:
     tagline: "A third-person sci-fi shooter, with a multiplayer prototype"

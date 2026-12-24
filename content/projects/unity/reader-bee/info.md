@@ -5,7 +5,7 @@ engines:
   - unity
 engineLabel: Unity 3D
 platform: 'Android, iOS'
-company: Eike Consulting
+company: Eike Consulting Pakistan
 year: ''
 status: released
 role: Developer and optimizer
@@ -33,6 +33,7 @@ stack:
   - - Business
     - Subscription management
 media:
+  poster: 174
   video: media/ReaderBee Bot Demo.mp4
 district: mobile
 order: 17

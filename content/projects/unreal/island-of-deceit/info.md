@@ -24,6 +24,7 @@ built:
   - Steam connections and interactable UI
 visibility: 'yes'
 media:
+  poster: 210
   video: media/IslandOfDeceit.mp4
 stack:
   - - Network

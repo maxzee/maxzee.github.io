@@ -31,6 +31,7 @@ stack:
   - [Bosses, Shared BossBase C++ class with phase data assets]
   - [World, 'KingdomLand city in UE5, level streaming per mission']
 media:
+  poster: 131
   video: media/NAYZAK_Concept_Demo (1).mp4
 visibility: 'yes'
 featured: false

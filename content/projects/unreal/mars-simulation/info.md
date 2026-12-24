@@ -23,6 +23,7 @@ built:
   - Planetary environments and cinematics
 visibility: 'yes'
 media:
+  poster: 195
   video: media/Mars.mp4
   showcase:
     tagline: "An interplanetary mission from the launch pad to the Martian surface"

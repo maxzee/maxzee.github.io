@@ -32,6 +32,7 @@ stack:
 visibility: 'yes'
 order: 1
 media:
+  poster: 57
   video: media/WAHM_Proof_of_Concept (1).mp4
 district: team
 height: 34

@@ -19,6 +19,7 @@ tags:
 built: []
 visibility: 'yes'
 media:
+  poster: 112
   video: media/Escape_The_Facility_Enforcer_AI.mp4
 district: unreal
 order: 4

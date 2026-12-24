@@ -23,6 +23,7 @@ built:
   - Mobile performance work
 visibility: 'yes'
 media:
+  poster: 113
   video: media/MotoRacerDemo.mp4
 stack:
   - - Gameplay

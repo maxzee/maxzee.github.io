@@ -2,13 +2,13 @@
 name: Muhammad Maaz Umer
 shortName: Maaz
 title: Game Developer, Unity and Unreal Engine
-lead: "I'm Maaz, a game developer with 5+ years of shipping games and real-time apps for PC, mobile and the web."
-bio: Game developer with 5+ years of experience building games in Unity (C#) and Unreal Engine (C++ and Blueprints), from gameplay systems to multiplayer and mobile delivery.
+lead: "I'm Maaz, a game developer with 6+ years of shipping games and real-time apps for PC, mobile and the web."
+bio: Game developer with 6+ years of experience building games in Unity (C#) and Unreal Engine (C++ and Blueprints), from gameplay systems to multiplayer and mobile delivery.
 email: maazpervaiz62@gmail.com
 cvPath: ""
 github: https://github.com/maxzee
 linkedin: https://www.linkedin.com/in/muhammad-maaz-umer
-yearsExperience: 5
+yearsExperience: 6
 upworkRating: "5.0"
 skillTags: [Unity, Unreal Engine, "C#", "C++", WebGL, Firebase, Multiplayer]
 reviews:
@@ -36,28 +36,35 @@ experience:
     bullets:
       - Player and companion movement, camera-relative controls
       - Modular camera coordination and runtime character switching
+  - role: Co-founder / Project Manager
+    company: SH8 Dev & Co.
+    period: Feb 2025 – now
+    bullets:
+      - Reusable gameplay systems and tools shared across indie game projects
+      - Sprint planning, and mentoring Unity developers in clean, object-oriented design
+      - Plugin and feature development that keeps builds stable as projects grow
   - role: Unreal Engine Developer
-    company: Freelance, Upwork
+    company: Upwork (independent / freelance projects)
     period: Sep 2022 – now
     bullets:
       - Game systems in C++ and Blueprints, Behavior Tree AI
       - Physics-driven mechanics and Sequencer cinematics
-  - role: Unity Game Developer (mobile)
-    company: Eike Consulting
-    period: Jan 2023 – Dec 2025
+  - role: Unity Developer (mobile)
+    company: Eike Consulting Pakistan
+    period: Dec 2023 – Dec 2025
     bullets:
       - iOS and Android apps with SOLID architecture
       - Subscriptions, SQLite offline data, Addressables over Amazon S3
       - App Store and Google Play releases
-  - role: Unity Game Developer (WebGL)
+  - role: Unity Developer (WebGL)
     company: Avanza Innovations
     period: Feb 2023 – Dec 2023
     bullets:
       - WebGL metaverse platform with real-time socket multiplayer
       - Blockchain integration and browser performance
-  - role: Unity Game Developer (mobile)
-    company: The Game Storm Studios
-    period: Aug 2020 – Jan 2023
+  - role: Unity Developer
+    company: The Game Storm Studios, and earlier studio work
+    period: Sep 2020 – Jan 2023
     bullets:
       - Shipped FPS, simulation and casual games
       - Gameplay, AI, progression, shops, ads and in-app purchases

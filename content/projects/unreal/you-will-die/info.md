@@ -24,6 +24,7 @@ built:
   - 'Zombie chase, attack and door interaction logic'
 visibility: 'yes'
 media:
+  poster: 26
   video: media/Zombie AI.mp4
 stack:
   - - AI

@@ -5,7 +5,7 @@ engines:
   - unity
 engineLabel: Unity 3D
 platform: 'Android, iOS'
-company: The Game Storm Studios
+company: The Game Storm Studios (The Content Studios)
 year: ''
 status: released
 role: Gameplay programmer
@@ -29,6 +29,7 @@ links:
     href: https://play.google.com/store/apps/details?id=com.sgs.antiterrorism.counterattack.commandomissiongame
 visibility: 'yes'
 media:
+  poster: 60
   video: 'media/Cover Fire FPS – Mobile Game Development (Unity, iOS & Android).mp4'
 stack:
   - - Player
